@@ -95,6 +95,33 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("vote", (data: unknown, ack: (rep: Reponse) => void) => {
+    const participant = participants.get(socket.id);
+    if (!participant || typeof ack !== "function") return;
+    if (typeof data !== "object" || data === null) {
+      return ack({ ok: false, error: "Données invalides" });
+    }
+
+    const { pollId, choice } = data as Record<string, unknown>;
+    const poll = [...sondages.values()].find((p) => p.id === pollId);
+
+    if (!poll) return ack({ ok: false, error: "Sondage inconnu" });
+    if (!poll.open) return ack({ ok: false, error: "Le sondage est clos" });
+    if (participant.room !== poll.room) {
+      return ack({ ok: false, error: "Tu n'es pas dans la salle de ce sondage" });
+    }
+    if (typeof choice !== "string" || !poll.choices.includes(choice)) {
+      return ack({ ok: false, error: "Choix inconnu" });
+    }
+    if (votes.some((v) => v.pollId === poll.id && v.pseudo === participant.pseudo)) {
+      return ack({ ok: false, error: "Tu as déjà voté" });
+    }
+
+    votes.push({ pollId: poll.id, pseudo: participant.pseudo, choice });
+    console.log("Vote :", participant.pseudo, "->", choice);
+    ack({ ok: true });
+  });
+
   socket.on("disconnect", () => {
     const room = participants.get(socket.id)?.room;
     participants.delete(socket.id);

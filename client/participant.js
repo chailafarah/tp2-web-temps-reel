@@ -13,6 +13,8 @@ const sondageEl = document.getElementById("sondage");
 const questionEl = document.getElementById("question");
 const etatEl = document.getElementById("etat");
 const resultatsEl = document.getElementById("resultats");
+const choixEl = document.getElementById("choix");
+const voteEl = document.getElementById("vote");
 
 let socket = null;
 
@@ -21,6 +23,24 @@ function viderSondage() {
   questionEl.textContent = "";
   etatEl.textContent = "";
   resultatsEl.innerHTML = "";
+  choixEl.innerHTML = "";
+  voteEl.textContent = "";
+}
+
+function afficherChoix(poll) {
+  choixEl.innerHTML = "";
+  for (const choix of poll.choices) {
+    const btn = document.createElement("button");
+    btn.textContent = choix;
+    btn.onclick = () => voter(poll.id, choix);
+    choixEl.append(btn);
+  }
+}
+
+function voter(pollId, choice) {
+  socket.emit("vote", { pollId, choice }, (rep) => {
+    voteEl.textContent = rep.ok ? `Vote accepté : ${choice}` : `Vote refusé : ${rep.error}`;
+  });
 }
 
 function afficherResultats(results) {
@@ -87,6 +107,7 @@ loginForm.addEventListener("submit", (e) => {
     sondageEl.hidden = false;
     questionEl.textContent = poll.question;
     etatEl.textContent = "Sondage ouvert";
+    afficherChoix(poll);
     afficherResultats(results);
   });
 
@@ -94,6 +115,7 @@ loginForm.addEventListener("submit", (e) => {
     sondageEl.hidden = false;
     questionEl.textContent = poll.question;
     etatEl.textContent = "Sondage terminé, résultats finaux :";
+    choixEl.innerHTML = "";
     afficherResultats(results);
   });
 
