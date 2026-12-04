@@ -7,8 +7,20 @@ const statusEl = document.getElementById("status");
 const salonEl = document.getElementById("salon");
 const roomsEl = document.getElementById("rooms");
 const currentEl = document.getElementById("current");
+const countEl = document.getElementById("count");
+const membersEl = document.getElementById("members");
 
 let socket = null;
+
+function afficherPresents(members) {
+  countEl.textContent = members.length;
+  membersEl.innerHTML = "";
+  for (const pseudo of members) {
+    const li = document.createElement("li");
+    li.textContent = pseudo;
+    membersEl.append(li);
+  }
+}
 
 function rejoindre(room) {
   socket.emit("room:join", room, (rep) => {
@@ -46,6 +58,10 @@ loginForm.addEventListener("submit", (e) => {
     }
   });
 
+  socket.on("room:members", ({ members }) => {
+    afficherPresents(members);
+  });
+
   socket.on("connect_error", (err) => {
     errorEl.textContent = `Connexion refusée : ${err.message}`;
     statusEl.textContent = "déconnecté";
@@ -55,5 +71,6 @@ loginForm.addEventListener("submit", (e) => {
     statusEl.textContent = "déconnecté";
     salonEl.hidden = true;
     currentEl.textContent = "aucune";
+    afficherPresents([]);
   });
 });

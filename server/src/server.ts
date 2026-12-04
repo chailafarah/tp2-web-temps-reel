@@ -24,6 +24,18 @@ const ROOMS = ["Salle A", "Salle B", "Salle C"];
 
 const participants = new Map<string, Participant>();
 
+function presents(room: string): string[] {
+  const pseudos: string[] = [];
+  for (const p of participants.values()) {
+    if (p.room === room) pseudos.push(p.pseudo);
+  }
+  return pseudos;
+}
+
+function envoyerPresents(room: string) {
+  io.to(room).emit("room:members", { room, members: presents(room) });
+}
+
 function pseudoPris(pseudo: string): boolean {
   for (const p of participants.values()) {
     if (p.pseudo.toLowerCase() === pseudo.toLowerCase()) return true;
@@ -65,17 +77,23 @@ io.on("connection", (socket) => {
       return ack({ ok: true });
     }
 
-    if (participant.room) {
-      socket.leave(participant.room);
+    const ancienne = participant.room;
+    if (ancienne) {
+      socket.leave(ancienne);
+      participant.room = null;
+      envoyerPresents(ancienne);
     }
 
     socket.join(room);
     participant.room = room;
+    envoyerPresents(room);
     ack({ ok: true });
   });
 
   socket.on("disconnect", () => {
+    const room = participants.get(socket.id)?.room;
     participants.delete(socket.id);
+    if (room) envoyerPresents(room);
     console.log("Parti :", pseudo);
   });
 });
