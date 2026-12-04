@@ -9,6 +9,7 @@ const roomSelect = document.getElementById("room");
 const sondageForm = document.getElementById("sondage");
 const questionInput = document.getElementById("question");
 const choixInputs = document.querySelectorAll(".choix");
+const dureeInput = document.getElementById("duree");
 const messageEl = document.getElementById("message");
 const roomCloseSelect = document.getElementById("roomClose");
 const clotureForm = document.getElementById("cloture");
@@ -128,6 +129,7 @@ sondageForm.addEventListener("submit", (e) => {
     room: roomSelect.value,
     question: questionInput.value,
     choices: [...choixInputs].map((input) => input.value),
+    duree: dureeInput.value ? Number(dureeInput.value) : null,
   };
 
   socket.emit("poll:open", data, (rep) => {
@@ -140,6 +142,7 @@ sondageForm.addEventListener("submit", (e) => {
     afficherDirect({ poll: rep.poll, results: zero });
     questionInput.value = "";
     for (const input of choixInputs) input.value = "";
+    dureeInput.value = "";
   });
 });
 

@@ -16,12 +16,33 @@ const resultatsEl = document.getElementById("resultats");
 const choixEl = document.getElementById("choix");
 const voteEl = document.getElementById("vote");
 const messagesEl = document.getElementById("messages");
+const tempsEl = document.getElementById("temps");
 
 let socket = null;
 let session = null;
 let maSalle = null;
+let compteur = null;
+
+function arreterCompteur() {
+  clearInterval(compteur);
+  tempsEl.textContent = "";
+}
+
+function lancerCompteur(secondes) {
+  arreterCompteur();
+  if (secondes === null) return;
+  const fin = Date.now() + secondes * 1000;
+  const afficher = () => {
+    const reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
+    tempsEl.textContent = `Temps restant : ${reste} s`;
+    if (reste === 0) clearInterval(compteur);
+  };
+  afficher();
+  compteur = setInterval(afficher, 1000);
+}
 
 function viderSondage() {
+  arreterCompteur();
   sondageEl.hidden = true;
   questionEl.textContent = "";
   etatEl.textContent = "";
@@ -117,10 +138,11 @@ loginForm.addEventListener("submit", (e) => {
     afficherPresents(members);
   });
 
-  socket.on("poll:opened", ({ poll, results }) => {
+  socket.on("poll:opened", ({ poll, results, restant }) => {
     sondageEl.hidden = false;
     questionEl.textContent = poll.question;
     etatEl.textContent = "Sondage ouvert";
+    lancerCompteur(restant);
     afficherChoix(poll);
     afficherResultats(results);
   });
@@ -143,6 +165,7 @@ loginForm.addEventListener("submit", (e) => {
     sondageEl.hidden = false;
     questionEl.textContent = poll.question;
     etatEl.textContent = "Sondage terminé, résultats finaux :";
+    arreterCompteur();
     choixEl.innerHTML = "";
     afficherResultats(results);
   });

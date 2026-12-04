@@ -138,7 +138,11 @@ io.on("connection", (socket) => {
 
     const poll = sondages.get(room);
     if (poll) {
-      socket.emit(poll.open ? "poll:opened" : "poll:closed", { poll, results: resultats(poll) });
+      if (poll.open) {
+        socket.emit("poll:opened", { poll, results: resultats(poll), restant: restant(poll) });
+      } else {
+        socket.emit("poll:closed", { poll, results: resultats(poll) });
+      }
       const monVote = voteDe(poll.id, participant.pseudo);
       if (monVote) socket.emit("vote:mine", monVote);
     }
@@ -202,6 +206,33 @@ function resultats(poll: Poll): Resultats {
   return compte;
 }
 
+const minuteurs = new Map<number, { fin: number; timer: ReturnType<typeof setTimeout> }>();
+
+function restant(poll: Poll): number | null {
+  const m = minuteurs.get(poll.id);
+  return m ? Math.max(0, Math.round((m.fin - Date.now()) / 1000)) : null;
+}
+
+function lireDuree(data: unknown): number | null | string {
+  const { duree } = data as Record<string, unknown>;
+  if (duree === undefined || duree === null) return null;
+  if (typeof duree !== "number" || !Number.isInteger(duree) || duree < 5 || duree > 3600) {
+    return "La durée doit être entre 5 et 3600 secondes";
+  }
+  return duree;
+}
+
+function cloturer(poll: Poll) {
+  poll.open = false;
+  clearTimeout(minuteurs.get(poll.id)?.timer);
+  minuteurs.delete(poll.id);
+  const final = { poll, results: resultats(poll) };
+  io.to(poll.room).emit("poll:closed", final);
+  animateur.emit("poll:closed", final);
+  envoyerStats();
+  console.log("Sondage clos :", poll.room, poll.question);
+}
+
 function lireSondage(data: unknown): NouveauSondage | string {
   if (typeof data !== "object" || data === null) return "Données invalides";
   const { room, question, choices } = data as Record<string, unknown>;
@@ -252,13 +283,20 @@ animateur.on("connection", (socket) => {
     if (typeof sondage === "string") {
       return ack({ ok: false, error: sondage });
     }
+    const duree = lireDuree(data);
+    if (typeof duree === "string") {
+      return ack({ ok: false, error: duree });
+    }
     if (sondages.get(sondage.room)?.open) {
       return ack({ ok: false, error: "Un sondage est déjà ouvert dans cette salle" });
     }
 
     const poll: Poll = { id: prochainId++, ...sondage, open: true };
     sondages.set(poll.room, poll);
-    io.to(poll.room).emit("poll:opened", { poll, results: resultats(poll) });
+    if (duree) {
+      minuteurs.set(poll.id, { fin: Date.now() + duree * 1000, timer: setTimeout(() => cloturer(poll), duree * 1000) });
+    }
+    io.to(poll.room).emit("poll:opened", { poll, results: resultats(poll), restant: restant(poll) });
     envoyerStats();
     console.log("Sondage ouvert :", poll.room, poll.question);
     ack({ ok: true, poll });
@@ -275,12 +313,7 @@ animateur.on("connection", (socket) => {
       return ack({ ok: false, error: "Aucun sondage ouvert dans cette salle" });
     }
 
-    poll.open = false;
-    const final = { poll, results: resultats(poll) };
-    io.to(room).emit("poll:closed", final);
-    animateur.emit("poll:closed", final);
-    envoyerStats();
-    console.log("Sondage clos :", room, poll.question);
+    cloturer(poll);
     ack({ ok: true, poll });
   });
 
