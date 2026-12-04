@@ -16,8 +16,24 @@ const messageCloseEl = document.getElementById("messageClose");
 const finauxEl = document.getElementById("finaux");
 const directEl = document.getElementById("direct");
 const statsEl = document.getElementById("stats");
+const priveForm = document.getElementById("prive");
+const roomMsgSelect = document.getElementById("roomMsg");
+const pseudoMsgSelect = document.getElementById("pseudoMsg");
+const texteInput = document.getElementById("texte");
+const messagePriveEl = document.getElementById("messagePrive");
+
+let derniersStats = [];
+
+function remplirPseudos() {
+  const salle = derniersStats.find((s) => s.room === roomMsgSelect.value);
+  const choisi = pseudoMsgSelect.value;
+  remplirSalles(pseudoMsgSelect, salle ? salle.membres : []);
+  if (salle?.membres.includes(choisi)) pseudoMsgSelect.value = choisi;
+}
 
 function afficherStats(liste) {
+  derniersStats = liste;
+  remplirPseudos();
   statsEl.innerHTML = "";
   for (const s of liste) {
     const tr = document.createElement("tr");
@@ -85,6 +101,8 @@ loginForm.addEventListener("submit", (e) => {
   socket.on("rooms", (rooms) => {
     remplirSalles(roomSelect, rooms);
     remplirSalles(roomCloseSelect, rooms);
+    remplirSalles(roomMsgSelect, rooms);
+    remplirPseudos();
   });
 
   socket.on("stats", afficherStats);
@@ -134,5 +152,26 @@ clotureForm.addEventListener("submit", (e) => {
       return;
     }
     messageCloseEl.textContent = `Sondage clos dans ${rep.poll.room}`;
+  });
+});
+
+roomMsgSelect.addEventListener("change", remplirPseudos);
+
+priveForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  const data = {
+    room: roomMsgSelect.value,
+    pseudo: pseudoMsgSelect.value,
+    text: texteInput.value,
+  };
+
+  socket.emit("message:private", data, (rep) => {
+    if (!rep.ok) {
+      messagePriveEl.textContent = `Refusé : ${rep.error}`;
+      return;
+    }
+    messagePriveEl.textContent = `Message envoyé à ${data.pseudo}`;
+    texteInput.value = "";
   });
 });

@@ -15,6 +15,7 @@ const etatEl = document.getElementById("etat");
 const resultatsEl = document.getElementById("resultats");
 const choixEl = document.getElementById("choix");
 const voteEl = document.getElementById("vote");
+const messagesEl = document.getElementById("messages");
 
 let socket = null;
 let session = null;
@@ -122,6 +123,12 @@ loginForm.addEventListener("submit", (e) => {
     etatEl.textContent = "Sondage ouvert";
     afficherChoix(poll);
     afficherResultats(results);
+  });
+
+  socket.on("message:private", ({ text }) => {
+    const li = document.createElement("li");
+    li.textContent = `Message privé de l'animateur : ${text}`;
+    messagesEl.append(li);
   });
 
   socket.on("vote:mine", ({ choice }) => {

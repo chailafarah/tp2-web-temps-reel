@@ -38,7 +38,7 @@ function envoyerPresents(room: string) {
   envoyerStats();
 }
 
-type StatSalle = { room: string; presents: number; votants: number; sondage: string };
+type StatSalle = { room: string; presents: number; membres: string[]; votants: number; sondage: string };
 
 function stats(): StatSalle[] {
   return ROOMS.map((room) => {
@@ -46,6 +46,7 @@ function stats(): StatSalle[] {
     return {
       room,
       presents: presents(room).length,
+      membres: presents(room),
       votants: poll ? votes.filter((v) => v.pollId === poll.id).length : 0,
       sondage: poll ? (poll.open ? "ouvert" : "clos") : "aucun",
     };
@@ -281,6 +282,33 @@ animateur.on("connection", (socket) => {
     envoyerStats();
     console.log("Sondage clos :", room, poll.question);
     ack({ ok: true, poll });
+  });
+
+  socket.on("message:private", (data: unknown, ack: (rep: Reponse) => void) => {
+    if (typeof ack !== "function") return;
+    if (typeof data !== "object" || data === null) {
+      return ack({ ok: false, error: "Données invalides" });
+    }
+
+    const { room, pseudo, text } = data as Record<string, unknown>;
+    if (typeof room !== "string" || !ROOMS.includes(room)) {
+      return ack({ ok: false, error: "Salle inconnue" });
+    }
+    if (typeof text !== "string" || text.trim() === "") {
+      return ack({ ok: false, error: "Le message est vide" });
+    }
+
+    let destinataire: string | null = null;
+    for (const [id, p] of participants) {
+      if (p.room === room && p.pseudo === pseudo) destinataire = id;
+    }
+    if (!destinataire) {
+      return ack({ ok: false, error: "Ce participant n'est pas dans cette salle" });
+    }
+
+    io.to(destinataire).emit("message:private", { text: text.trim() });
+    console.log("Message privé ->", pseudo);
+    ack({ ok: true });
   });
 
   socket.on("disconnect", () => {
