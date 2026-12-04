@@ -18,8 +18,23 @@
   <p>Statut : <span id="status">déconnecté</span></p>
 
   <section id="espace" hidden>
-    <h2>Salles</h2>
-    <ul id="rooms"></ul>
+    <h2>Ouvrir un sondage</h2>
+    <form id="sondage">
+      <p>
+        <label>Salle
+          <select id="room"></select>
+        </label>
+      </p>
+      <p><input id="question" placeholder="Question" autocomplete="off"></p>
+      <p>
+        <input class="choix" placeholder="Choix 1" autocomplete="off">
+        <input class="choix" placeholder="Choix 2" autocomplete="off">
+        <input class="choix" placeholder="Choix 3 (optionnel)" autocomplete="off">
+        <input class="choix" placeholder="Choix 4 (optionnel)" autocomplete="off">
+      </p>
+      <button>Ouvrir</button>
+    </form>
+    <p id="message"></p>
   </section>
 
   <script src="http://localhost:3001/socket.io/socket.io.js"></script>

@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
-import type { Participant } from "./types.js";
+import type { Participant, Poll } from "./types.js";
 
 const app = express();
 app.use(cors());
@@ -98,6 +98,31 @@ io.on("connection", (socket) => {
   });
 });
 
+type NouveauSondage = Pick<Poll, "room" | "question" | "choices">;
+type ReponseSondage = { ok: true; poll: Poll } | { ok: false; error: string };
+
+const sondages = new Map<string, Poll>();
+let prochainId = 1;
+
+function lireSondage(data: unknown): NouveauSondage | string {
+  if (typeof data !== "object" || data === null) return "Données invalides";
+  const { room, question, choices } = data as Record<string, unknown>;
+
+  if (typeof room !== "string" || !ROOMS.includes(room)) return "Salle inconnue";
+  if (typeof question !== "string" || question.trim() === "") return "La question est vide";
+  if (!Array.isArray(choices)) return "Les choix sont invalides";
+
+  const liste: string[] = [];
+  for (const c of choices) {
+    if (typeof c === "string" && c.trim() !== "") liste.push(c.trim());
+  }
+
+  if (liste.length < 2 || liste.length > 4) return "Il faut entre 2 et 4 choix";
+  if (new Set(liste).size !== liste.length) return "Deux choix sont identiques";
+
+  return { room, question: question.trim(), choices: liste };
+}
+
 const ANIMATEUR_TOKEN = process.env.ANIMATEUR_TOKEN;
 
 const animateur = io.of("/animateur");
@@ -120,6 +145,23 @@ animateur.use((socket, next) => {
 animateur.on("connection", (socket) => {
   console.log("Animateur connecté :", socket.id);
   socket.emit("rooms", ROOMS);
+
+  socket.on("poll:open", (data: unknown, ack: (rep: ReponseSondage) => void) => {
+    if (typeof ack !== "function") return;
+
+    const sondage = lireSondage(data);
+    if (typeof sondage === "string") {
+      return ack({ ok: false, error: sondage });
+    }
+    if (sondages.get(sondage.room)?.open) {
+      return ack({ ok: false, error: "Un sondage est déjà ouvert dans cette salle" });
+    }
+
+    const poll: Poll = { id: prochainId++, ...sondage, open: true };
+    sondages.set(poll.room, poll);
+    console.log("Sondage ouvert :", poll.room, poll.question);
+    ack({ ok: true, poll });
+  });
 
   socket.on("disconnect", () => {
     console.log("Animateur parti :", socket.id);
