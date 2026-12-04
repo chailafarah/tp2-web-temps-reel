@@ -111,6 +111,10 @@ loginForm.addEventListener("submit", (e) => {
     afficherResultats(results);
   });
 
+  socket.on("poll:results", ({ results }) => {
+    afficherResultats(results);
+  });
+
   socket.on("poll:closed", ({ poll, results }) => {
     sondageEl.hidden = false;
     questionEl.textContent = poll.question;

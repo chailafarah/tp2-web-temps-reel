@@ -120,6 +120,10 @@ io.on("connection", (socket) => {
     votes.push({ pollId: poll.id, pseudo: participant.pseudo, choice });
     console.log("Vote :", participant.pseudo, "->", choice);
     ack({ ok: true });
+
+    const maj = { poll, results: resultats(poll) };
+    io.to(poll.room).emit("poll:results", maj);
+    animateur.emit("poll:results", maj);
   });
 
   socket.on("disconnect", () => {

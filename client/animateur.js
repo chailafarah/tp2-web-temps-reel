@@ -14,6 +14,7 @@ const roomCloseSelect = document.getElementById("roomClose");
 const clotureForm = document.getElementById("cloture");
 const messageCloseEl = document.getElementById("messageClose");
 const finauxEl = document.getElementById("finaux");
+const directEl = document.getElementById("direct");
 
 let socket = null;
 
@@ -27,8 +28,9 @@ function remplirSalles(select, rooms) {
   }
 }
 
-function afficherFinaux({ poll, results }) {
+function blocResultats({ poll, results }) {
   const bloc = document.createElement("div");
+  bloc.dataset.room = poll.room;
   const titre = document.createElement("h3");
   titre.textContent = `${poll.room} : ${poll.question}`;
   const ul = document.createElement("ul");
@@ -38,7 +40,17 @@ function afficherFinaux({ poll, results }) {
     ul.append(li);
   }
   bloc.append(titre, ul);
-  finauxEl.prepend(bloc);
+  return bloc;
+}
+
+function afficherDirect(data) {
+  directEl.querySelector(`[data-room="${data.poll.room}"]`)?.remove();
+  directEl.append(blocResultats(data));
+}
+
+function afficherFinaux(data) {
+  directEl.querySelector(`[data-room="${data.poll.room}"]`)?.remove();
+  finauxEl.prepend(blocResultats(data));
 }
 
 loginForm.addEventListener("submit", (e) => {
@@ -61,6 +73,7 @@ loginForm.addEventListener("submit", (e) => {
     remplirSalles(roomCloseSelect, rooms);
   });
 
+  socket.on("poll:results", afficherDirect);
   socket.on("poll:closed", afficherFinaux);
 
   socket.on("connect_error", (err) => {
@@ -90,6 +103,8 @@ sondageForm.addEventListener("submit", (e) => {
       return;
     }
     messageEl.textContent = `Sondage ouvert dans ${rep.poll.room} : ${rep.poll.question}`;
+    const zero = Object.fromEntries(rep.poll.choices.map((c) => [c, 0]));
+    afficherDirect({ poll: rep.poll, results: zero });
     questionInput.value = "";
     for (const input of choixInputs) input.value = "";
   });
