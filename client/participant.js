@@ -9,8 +9,28 @@ const roomsEl = document.getElementById("rooms");
 const currentEl = document.getElementById("current");
 const countEl = document.getElementById("count");
 const membersEl = document.getElementById("members");
+const sondageEl = document.getElementById("sondage");
+const questionEl = document.getElementById("question");
+const etatEl = document.getElementById("etat");
+const resultatsEl = document.getElementById("resultats");
 
 let socket = null;
+
+function viderSondage() {
+  sondageEl.hidden = true;
+  questionEl.textContent = "";
+  etatEl.textContent = "";
+  resultatsEl.innerHTML = "";
+}
+
+function afficherResultats(results) {
+  resultatsEl.innerHTML = "";
+  for (const [choix, n] of Object.entries(results)) {
+    const li = document.createElement("li");
+    li.textContent = `${choix} : ${n}`;
+    resultatsEl.append(li);
+  }
+}
 
 function afficherPresents(members) {
   countEl.textContent = members.length;
@@ -30,6 +50,7 @@ function rejoindre(room) {
     }
     errorEl.textContent = "";
     currentEl.textContent = room;
+    viderSondage();
   });
 }
 
@@ -62,6 +83,13 @@ loginForm.addEventListener("submit", (e) => {
     afficherPresents(members);
   });
 
+  socket.on("poll:closed", ({ poll, results }) => {
+    sondageEl.hidden = false;
+    questionEl.textContent = poll.question;
+    etatEl.textContent = "Sondage terminé, résultats finaux :";
+    afficherResultats(results);
+  });
+
   socket.on("connect_error", (err) => {
     errorEl.textContent = `Connexion refusée : ${err.message}`;
     statusEl.textContent = "déconnecté";
@@ -72,5 +100,6 @@ loginForm.addEventListener("submit", (e) => {
     salonEl.hidden = true;
     currentEl.textContent = "aucune";
     afficherPresents([]);
+    viderSondage();
   });
 });

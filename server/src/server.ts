@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
-import type { Participant, Poll } from "./types.js";
+import type { Participant, Poll, Vote } from "./types.js";
 
 const app = express();
 app.use(cors());
@@ -101,8 +101,20 @@ io.on("connection", (socket) => {
 type NouveauSondage = Pick<Poll, "room" | "question" | "choices">;
 type ReponseSondage = { ok: true; poll: Poll } | { ok: false; error: string };
 
+type Resultats = Record<string, number>;
+
 const sondages = new Map<string, Poll>();
+const votes: Vote[] = [];
 let prochainId = 1;
+
+function resultats(poll: Poll): Resultats {
+  const compte: Resultats = {};
+  for (const choix of poll.choices) compte[choix] = 0;
+  for (const v of votes) {
+    if (v.pollId === poll.id) compte[v.choice]++;
+  }
+  return compte;
+}
 
 function lireSondage(data: unknown): NouveauSondage | string {
   if (typeof data !== "object" || data === null) return "Données invalides";
@@ -160,6 +172,25 @@ animateur.on("connection", (socket) => {
     const poll: Poll = { id: prochainId++, ...sondage, open: true };
     sondages.set(poll.room, poll);
     console.log("Sondage ouvert :", poll.room, poll.question);
+    ack({ ok: true, poll });
+  });
+
+  socket.on("poll:close", (room: unknown, ack: (rep: ReponseSondage) => void) => {
+    if (typeof ack !== "function") return;
+
+    if (typeof room !== "string" || !ROOMS.includes(room)) {
+      return ack({ ok: false, error: "Salle inconnue" });
+    }
+    const poll = sondages.get(room);
+    if (!poll || !poll.open) {
+      return ack({ ok: false, error: "Aucun sondage ouvert dans cette salle" });
+    }
+
+    poll.open = false;
+    const final = { poll, results: resultats(poll) };
+    io.to(room).emit("poll:closed", final);
+    animateur.emit("poll:closed", final);
+    console.log("Sondage clos :", room, poll.question);
     ack({ ok: true, poll });
   });
 

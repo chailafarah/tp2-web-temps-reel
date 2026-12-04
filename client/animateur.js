@@ -10,8 +10,36 @@ const sondageForm = document.getElementById("sondage");
 const questionInput = document.getElementById("question");
 const choixInputs = document.querySelectorAll(".choix");
 const messageEl = document.getElementById("message");
+const roomCloseSelect = document.getElementById("roomClose");
+const clotureForm = document.getElementById("cloture");
+const messageCloseEl = document.getElementById("messageClose");
+const finauxEl = document.getElementById("finaux");
 
 let socket = null;
+
+function remplirSalles(select, rooms) {
+  select.innerHTML = "";
+  for (const room of rooms) {
+    const option = document.createElement("option");
+    option.value = room;
+    option.textContent = room;
+    select.append(option);
+  }
+}
+
+function afficherFinaux({ poll, results }) {
+  const bloc = document.createElement("div");
+  const titre = document.createElement("h3");
+  titre.textContent = `${poll.room} : ${poll.question}`;
+  const ul = document.createElement("ul");
+  for (const [choix, n] of Object.entries(results)) {
+    const li = document.createElement("li");
+    li.textContent = `${choix} : ${n}`;
+    ul.append(li);
+  }
+  bloc.append(titre, ul);
+  finauxEl.prepend(bloc);
+}
 
 loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -29,14 +57,11 @@ loginForm.addEventListener("submit", (e) => {
   });
 
   socket.on("rooms", (rooms) => {
-    roomSelect.innerHTML = "";
-    for (const room of rooms) {
-      const option = document.createElement("option");
-      option.value = room;
-      option.textContent = room;
-      roomSelect.append(option);
-    }
+    remplirSalles(roomSelect, rooms);
+    remplirSalles(roomCloseSelect, rooms);
   });
+
+  socket.on("poll:closed", afficherFinaux);
 
   socket.on("connect_error", (err) => {
     errorEl.textContent = `Accès refusé : ${err.message}`;
@@ -67,5 +92,17 @@ sondageForm.addEventListener("submit", (e) => {
     messageEl.textContent = `Sondage ouvert dans ${rep.poll.room} : ${rep.poll.question}`;
     questionInput.value = "";
     for (const input of choixInputs) input.value = "";
+  });
+});
+
+clotureForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  socket.emit("poll:close", roomCloseSelect.value, (rep) => {
+    if (!rep.ok) {
+      messageCloseEl.textContent = `Refusé : ${rep.error}`;
+      return;
+    }
+    messageCloseEl.textContent = `Sondage clos dans ${rep.poll.room}`;
   });
 });
