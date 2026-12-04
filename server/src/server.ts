@@ -88,6 +88,11 @@ io.on("connection", (socket) => {
     participant.room = room;
     envoyerPresents(room);
     ack({ ok: true });
+
+    const poll = sondages.get(room);
+    if (poll) {
+      socket.emit(poll.open ? "poll:opened" : "poll:closed", { poll, results: resultats(poll) });
+    }
   });
 
   socket.on("disconnect", () => {
@@ -171,6 +176,7 @@ animateur.on("connection", (socket) => {
 
     const poll: Poll = { id: prochainId++, ...sondage, open: true };
     sondages.set(poll.room, poll);
+    io.to(poll.room).emit("poll:opened", { poll, results: resultats(poll) });
     console.log("Sondage ouvert :", poll.room, poll.question);
     ack({ ok: true, poll });
   });

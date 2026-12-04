@@ -83,6 +83,13 @@ loginForm.addEventListener("submit", (e) => {
     afficherPresents(members);
   });
 
+  socket.on("poll:opened", ({ poll, results }) => {
+    sondageEl.hidden = false;
+    questionEl.textContent = poll.question;
+    etatEl.textContent = "Sondage ouvert";
+    afficherResultats(results);
+  });
+
   socket.on("poll:closed", ({ poll, results }) => {
     sondageEl.hidden = false;
     questionEl.textContent = poll.question;
