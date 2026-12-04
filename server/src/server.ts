@@ -18,6 +18,10 @@ const io = new Server(server, {
   cors: { origin: "*" },
 });
 
+type Reponse = { ok: true } | { ok: false; error: string };
+
+const ROOMS = ["Salle A", "Salle B", "Salle C"];
+
 const participants = new Map<string, Participant>();
 
 function pseudoPris(pseudo: string): boolean {
@@ -48,6 +52,27 @@ io.on("connection", (socket) => {
   console.log("Connecté :", pseudo);
 
   socket.emit("welcome", pseudo);
+  socket.emit("rooms", ROOMS);
+
+  socket.on("room:join", (room: string, ack: (rep: Reponse) => void) => {
+    const participant = participants.get(socket.id);
+    if (!participant || typeof ack !== "function") return;
+
+    if (!ROOMS.includes(room)) {
+      return ack({ ok: false, error: "Salle inconnue" });
+    }
+    if (participant.room === room) {
+      return ack({ ok: true });
+    }
+
+    if (participant.room) {
+      socket.leave(participant.room);
+    }
+
+    socket.join(room);
+    participant.room = room;
+    ack({ ok: true });
+  });
 
   socket.on("disconnect", () => {
     participants.delete(socket.id);
