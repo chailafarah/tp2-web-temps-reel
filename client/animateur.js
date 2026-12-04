@@ -15,6 +15,20 @@ const clotureForm = document.getElementById("cloture");
 const messageCloseEl = document.getElementById("messageClose");
 const finauxEl = document.getElementById("finaux");
 const directEl = document.getElementById("direct");
+const statsEl = document.getElementById("stats");
+
+function afficherStats(liste) {
+  statsEl.innerHTML = "";
+  for (const s of liste) {
+    const tr = document.createElement("tr");
+    for (const valeur of [s.room, s.presents, s.votants, s.sondage]) {
+      const td = document.createElement("td");
+      td.textContent = valeur;
+      tr.append(td);
+    }
+    statsEl.append(tr);
+  }
+}
 
 let socket = null;
 
@@ -73,6 +87,7 @@ loginForm.addEventListener("submit", (e) => {
     remplirSalles(roomCloseSelect, rooms);
   });
 
+  socket.on("stats", afficherStats);
   socket.on("poll:results", afficherDirect);
   socket.on("poll:closed", afficherFinaux);
 

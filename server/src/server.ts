@@ -34,6 +34,25 @@ function presents(room: string): string[] {
 
 function envoyerPresents(room: string) {
   io.to(room).emit("room:members", { room, members: presents(room) });
+  envoyerStats();
+}
+
+type StatSalle = { room: string; presents: number; votants: number; sondage: string };
+
+function stats(): StatSalle[] {
+  return ROOMS.map((room) => {
+    const poll = sondages.get(room);
+    return {
+      room,
+      presents: presents(room).length,
+      votants: poll ? votes.filter((v) => v.pollId === poll.id).length : 0,
+      sondage: poll ? (poll.open ? "ouvert" : "clos") : "aucun",
+    };
+  });
+}
+
+function envoyerStats() {
+  animateur.emit("stats", stats());
 }
 
 function memePseudo(a: string, b: string): boolean {
@@ -132,6 +151,7 @@ io.on("connection", (socket) => {
     const maj = { poll, results: resultats(poll) };
     io.to(poll.room).emit("poll:results", maj);
     animateur.emit("poll:results", maj);
+    envoyerStats();
   });
 
   socket.on("disconnect", () => {
@@ -201,6 +221,7 @@ animateur.use((socket, next) => {
 animateur.on("connection", (socket) => {
   console.log("Animateur connecté :", socket.id);
   socket.emit("rooms", ROOMS);
+  socket.emit("stats", stats());
 
   socket.on("poll:open", (data: unknown, ack: (rep: ReponseSondage) => void) => {
     if (typeof ack !== "function") return;
@@ -216,6 +237,7 @@ animateur.on("connection", (socket) => {
     const poll: Poll = { id: prochainId++, ...sondage, open: true };
     sondages.set(poll.room, poll);
     io.to(poll.room).emit("poll:opened", { poll, results: resultats(poll) });
+    envoyerStats();
     console.log("Sondage ouvert :", poll.room, poll.question);
     ack({ ok: true, poll });
   });
@@ -235,6 +257,7 @@ animateur.on("connection", (socket) => {
     const final = { poll, results: resultats(poll) };
     io.to(room).emit("poll:closed", final);
     animateur.emit("poll:closed", final);
+    envoyerStats();
     console.log("Sondage clos :", room, poll.question);
     ack({ ok: true, poll });
   });
