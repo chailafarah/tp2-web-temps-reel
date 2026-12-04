@@ -97,3 +97,31 @@ io.on("connection", (socket) => {
     console.log("Parti :", pseudo);
   });
 });
+
+const ANIMATEUR_TOKEN = process.env.ANIMATEUR_TOKEN;
+
+const animateur = io.of("/animateur");
+
+animateur.use((socket, next) => {
+  const token: unknown = socket.handshake.auth.token;
+
+  if (!ANIMATEUR_TOKEN) {
+    return next(new Error("Token animateur non configuré sur le serveur"));
+  }
+  if (typeof token !== "string" || token === "") {
+    return next(new Error("Token manquant"));
+  }
+  if (token !== ANIMATEUR_TOKEN) {
+    return next(new Error("Token invalide"));
+  }
+  next();
+});
+
+animateur.on("connection", (socket) => {
+  console.log("Animateur connecté :", socket.id);
+  socket.emit("rooms", ROOMS);
+
+  socket.on("disconnect", () => {
+    console.log("Animateur parti :", socket.id);
+  });
+});

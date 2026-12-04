@@ -8,5 +8,21 @@
 <body>
   <h1>Espace animateur</h1>
   <p><a href="/">Page participant</a></p>
+
+  <form id="login">
+    <input id="token" type="password" placeholder="Token animateur">
+    <button>Se connecter</button>
+  </form>
+  <p id="error"></p>
+
+  <p>Statut : <span id="status">déconnecté</span></p>
+
+  <section id="espace" hidden>
+    <h2>Salles</h2>
+    <ul id="rooms"></ul>
+  </section>
+
+  <script src="http://localhost:3001/socket.io/socket.io.js"></script>
+  <script src="animateur.js"></script>
 </body>
 </html>
