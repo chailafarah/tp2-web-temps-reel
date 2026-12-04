@@ -36,11 +36,19 @@ function envoyerPresents(room: string) {
   io.to(room).emit("room:members", { room, members: presents(room) });
 }
 
+function memePseudo(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
 function pseudoPris(pseudo: string): boolean {
   for (const p of participants.values()) {
-    if (p.pseudo.toLowerCase() === pseudo.toLowerCase()) return true;
+    if (memePseudo(p.pseudo, pseudo)) return true;
   }
   return false;
+}
+
+function aDejaVote(pollId: number, pseudo: string): boolean {
+  return votes.some((v) => v.pollId === pollId && memePseudo(v.pseudo, pseudo));
 }
 
 io.use((socket, next) => {
@@ -113,7 +121,7 @@ io.on("connection", (socket) => {
     if (typeof choice !== "string" || !poll.choices.includes(choice)) {
       return ack({ ok: false, error: "Choix inconnu" });
     }
-    if (votes.some((v) => v.pollId === poll.id && v.pseudo === participant.pseudo)) {
+    if (aDejaVote(poll.id, participant.pseudo)) {
       return ack({ ok: false, error: "Tu as déjà voté" });
     }
 
