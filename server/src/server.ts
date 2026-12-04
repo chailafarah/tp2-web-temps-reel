@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
+import { randomUUID } from "node:crypto";
 import type { Participant, Poll, Vote } from "./types.js";
 
 const app = express();
@@ -66,8 +67,14 @@ function pseudoPris(pseudo: string): boolean {
   return false;
 }
 
-function aDejaVote(pollId: number, pseudo: string): boolean {
-  return votes.some((v) => v.pollId === pollId && memePseudo(v.pseudo, pseudo));
+function voteDe(pollId: number, pseudo: string): Vote | undefined {
+  return votes.find((v) => v.pollId === pollId && memePseudo(v.pseudo, pseudo));
+}
+
+const sessions = new Map<string, string>();
+
+function bonneSession(pseudo: string, session: unknown): boolean {
+  return typeof session === "string" && sessions.get(pseudo.toLowerCase()) === session;
 }
 
 io.use((socket, next) => {
@@ -79,7 +86,7 @@ io.use((socket, next) => {
   if (pseudo.trim() === "") {
     return next(new Error("Pseudo vide"));
   }
-  if (pseudoPris(pseudo.trim())) {
+  if (pseudoPris(pseudo.trim()) && !bonneSession(pseudo.trim(), socket.handshake.auth.session)) {
     return next(new Error("Pseudo déjà pris"));
   }
   next();
@@ -87,9 +94,21 @@ io.use((socket, next) => {
 
 io.on("connection", (socket) => {
   const pseudo = String(socket.handshake.auth.pseudo).trim();
+
+  for (const [id, p] of participants) {
+    if (memePseudo(p.pseudo, pseudo)) io.sockets.sockets.get(id)?.disconnect(true);
+  }
+
+  let session = sessions.get(pseudo.toLowerCase());
+  if (!session || !bonneSession(pseudo, socket.handshake.auth.session)) {
+    session = randomUUID();
+    sessions.set(pseudo.toLowerCase(), session);
+  }
+
   participants.set(socket.id, { pseudo, room: null });
   console.log("Connecté :", pseudo);
 
+  socket.emit("session", session);
   socket.emit("welcome", pseudo);
   socket.emit("rooms", ROOMS);
 
@@ -119,6 +138,8 @@ io.on("connection", (socket) => {
     const poll = sondages.get(room);
     if (poll) {
       socket.emit(poll.open ? "poll:opened" : "poll:closed", { poll, results: resultats(poll) });
+      const monVote = voteDe(poll.id, participant.pseudo);
+      if (monVote) socket.emit("vote:mine", monVote);
     }
   });
 
@@ -140,7 +161,7 @@ io.on("connection", (socket) => {
     if (typeof choice !== "string" || !poll.choices.includes(choice)) {
       return ack({ ok: false, error: "Choix inconnu" });
     }
-    if (aDejaVote(poll.id, participant.pseudo)) {
+    if (voteDe(poll.id, participant.pseudo)) {
       return ack({ ok: false, error: "Tu as déjà voté" });
     }
 

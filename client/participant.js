@@ -17,6 +17,8 @@ const choixEl = document.getElementById("choix");
 const voteEl = document.getElementById("vote");
 
 let socket = null;
+let session = null;
+let maSalle = null;
 
 function viderSondage() {
   sondageEl.hidden = true;
@@ -69,6 +71,7 @@ function rejoindre(room) {
       return;
     }
     errorEl.textContent = "";
+    maSalle = room;
     currentEl.textContent = room;
     viderSondage();
   });
@@ -78,9 +81,19 @@ loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
   socket?.disconnect();
   errorEl.textContent = "";
+  maSalle = null;
+  const pseudo = pseudoInput.value;
 
   socket = io(SERVER_URL, {
-    auth: { pseudo: pseudoInput.value },
+    auth: (cb) => cb({ pseudo, session }),
+  });
+
+  socket.on("session", (s) => {
+    session = s;
+  });
+
+  socket.on("connect", () => {
+    if (maSalle) rejoindre(maSalle);
   });
 
   socket.on("welcome", (pseudo) => {
@@ -111,6 +124,10 @@ loginForm.addEventListener("submit", (e) => {
     afficherResultats(results);
   });
 
+  socket.on("vote:mine", ({ choice }) => {
+    voteEl.textContent = `Ton vote : ${choice}`;
+  });
+
   socket.on("poll:results", ({ results }) => {
     afficherResultats(results);
   });
@@ -128,7 +145,11 @@ loginForm.addEventListener("submit", (e) => {
     statusEl.textContent = "déconnecté";
   });
 
-  socket.on("disconnect", () => {
+  socket.on("disconnect", (reason) => {
+    if (reason !== "io client disconnect" && reason !== "io server disconnect") {
+      statusEl.textContent = "connexion perdue, reconnexion...";
+      return;
+    }
     statusEl.textContent = "déconnecté";
     salonEl.hidden = true;
     currentEl.textContent = "aucune";
